@@ -58,6 +58,25 @@ export async function seedSampleData(): Promise<void> {
   );
 }
 
+export async function clearAllLocalData(): Promise<void> {
+  await db.transaction(
+    "rw",
+    [db.events, db.sales, db.expenses, db.cashCounts, db.claims, db.bankDeposits, db.auditLogs, db.attachments],
+    async () => {
+      await Promise.all([
+        db.events.clear(),
+        db.sales.clear(),
+        db.expenses.clear(),
+        db.cashCounts.clear(),
+        db.claims.clear(),
+        db.bankDeposits.clear(),
+        db.auditLogs.clear(),
+        db.attachments.clear()
+      ]);
+    }
+  );
+}
+
 export async function loadEventBundle(eventId: string) {
   const [event, sales, expenses, cashCount, claims, bankDeposits] = await Promise.all([
     db.events.get(eventId),

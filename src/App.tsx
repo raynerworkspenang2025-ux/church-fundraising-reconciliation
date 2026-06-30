@@ -18,7 +18,7 @@ import {
   ZoomOut
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { db, deleteEventCascade, getStorageWarning, importBackup, loadEventBundle, seedSampleData } from "./storage/db";
+import { clearAllLocalData, db, deleteEventCascade, getStorageWarning, importBackup, loadEventBundle } from "./storage/db";
 import {
   cashDenominations,
   calculateBankDepositTotal,
@@ -116,6 +116,7 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(false);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [showLaunchAd, setShowLaunchAd] = useState(true);
+  const [booted, setBooted] = useState(false);
 
   useEffect(() => {
     void boot();
@@ -135,11 +136,12 @@ export default function App() {
   }, [selectedEventId]);
 
   async function boot() {
-    await seedSampleData();
     const allEvents = await db.events.orderBy("eventDate").reverse().toArray();
     setEvents(allEvents);
     setSelectedEventId(allEvents[0]?.id || "");
+    if (allEvents.length === 0) setBundle(null);
     setStorageWarning(await getStorageWarning());
+    setBooted(true);
   }
 
   async function refreshEvents() {
@@ -216,6 +218,21 @@ export default function App() {
     await boot();
   }
 
+  async function resetAllData() {
+    const response = window.prompt(
+      "This will permanently delete all local events, sales, expenses, claims, bank deposits, receipt images, and audit logs from this browser only. Type RESET to confirm."
+    );
+    if (response !== "RESET") return;
+
+    await clearAllLocalData();
+    setEvents([]);
+    setSelectedEventId("");
+    setBundle(null);
+    setPage("Dashboard");
+    setStorageWarning(await getStorageWarning());
+    window.alert("All local accounting data has been reset. Supabase cloud data was not changed.");
+  }
+
   const totals = useMemo(() => {
     if (!bundle) return null;
     return {
@@ -230,6 +247,32 @@ export default function App() {
 
   if (showLaunchAd) {
     return <LaunchAd />;
+  }
+
+  if (booted && events.length === 0) {
+    return (
+      <div className="app-shell">
+        <header className="topbar">
+          <div>
+            <p className="eyebrow">Local-first accounting</p>
+            <h1>Church Fundraising Reconciliation by Rayner Abang Yanna</h1>
+          </div>
+          <button className="icon-button" onClick={() => setDarkMode((value) => !value)} title="Toggle light or dark mode">
+            {darkMode ? <Sun size={20} /> : <Moon size={20} />}
+          </button>
+        </header>
+        <main className="empty-state">
+          <section>
+            <p className="eyebrow">Clean local data</p>
+            <h2>No fundraising events yet</h2>
+            <p>All local accounting data is clear in this browser. Create a new event to start fresh.</p>
+            <button onClick={createEvent} className="primary-button">
+              <Plus size={18} /> Create first event
+            </button>
+          </section>
+        </main>
+      </div>
+    );
   }
 
   if (!bundle || !totals) {
@@ -292,7 +335,7 @@ export default function App() {
           {page === "Profit Summary" && <ProfitSummaryPage bundle={bundle} />}
           {page === "Claims" && <ClaimsPage bundle={bundle} setBundle={setBundle} />}
           {page === "Bank Deposits" && <BankDepositsPage bundle={bundle} setBundle={setBundle} />}
-          {page === "Reports" && <ReportsPage bundle={bundle} />}
+          {page === "Reports" && <ReportsPage bundle={bundle} onResetAllData={resetAllData} />}
         </section>
       </main>
     </div>
@@ -824,7 +867,7 @@ function BankDepositsPage({ bundle, setBundle }: { bundle: EventBundle; setBundl
   );
 }
 
-function ReportsPage({ bundle }: { bundle: EventBundle }) {
+function ReportsPage({ bundle, onResetAllData }: { bundle: EventBundle; onResetAllData: () => Promise<void> }) {
   const [cloudMessage, setCloudMessage] = useState(getCloudSyncReadiness().message);
   const [cloudBusy, setCloudBusy] = useState(false);
 
@@ -911,6 +954,15 @@ function ReportsPage({ bundle }: { bundle: EventBundle }) {
           <button onClick={uploadToSupabase} disabled={cloudBusy}><Upload size={18} /> Upload local data</button>
           <button onClick={restoreFromSupabase} disabled={cloudBusy}><Download size={18} /> Restore cloud data</button>
         </div>
+      </div>
+      <div className="danger-zone">
+        <div>
+          <h3>Reset Local Data</h3>
+          <p>Deletes all local accounting records and receipt images stored in this browser. Supabase cloud data is not deleted.</p>
+        </div>
+        <button className="danger" onClick={onResetAllData}>
+          <Trash2 size={18} /> Reset all local data
+        </button>
       </div>
     </section>
   );
