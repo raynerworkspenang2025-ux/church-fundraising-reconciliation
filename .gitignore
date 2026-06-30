@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.pnpm-store/
+GitHub/
+.env
+.env.local
+.env.*.local
+.DS_Store
+android/.gradle/
+android/app/build/
+android/build/
+ios/App/Pods/
+ios/App/build/
+*.log
